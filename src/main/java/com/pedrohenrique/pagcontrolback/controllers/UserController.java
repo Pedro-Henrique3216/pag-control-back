@@ -1,22 +1,23 @@
 package com.pedrohenrique.pagcontrolback.controllers;
 
+import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.dtos.command.CreateUserCommand;
+    import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
 import com.pedrohenrique.pagcontrolback.dtos.request.LoginRequestDto;
 import com.pedrohenrique.pagcontrolback.dtos.request.ResendConfirmationEmailRequest;
 import com.pedrohenrique.pagcontrolback.dtos.request.UserRequestDto;
+import com.pedrohenrique.pagcontrolback.dtos.request.UserUpdateDto;
 import com.pedrohenrique.pagcontrolback.dtos.response.LoginResponseDto;
 import com.pedrohenrique.pagcontrolback.dtos.response.UserResponseDto;
 import com.pedrohenrique.pagcontrolback.exceptions.ExpiredTokenException;
 import com.pedrohenrique.pagcontrolback.mappers.UserMapper;
 import com.pedrohenrique.pagcontrolback.model.User;
-import com.pedrohenrique.pagcontrolback.usecases.AuthenticateUserUseCase;
-import com.pedrohenrique.pagcontrolback.usecases.CreateUserUseCase;
-import com.pedrohenrique.pagcontrolback.usecases.ResendEmailConfirmationUseCase;
-import com.pedrohenrique.pagcontrolback.usecases.VerifyEmailUseCase;
+import com.pedrohenrique.pagcontrolback.usecases.*;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -30,6 +31,8 @@ public class UserController {
     private final AuthenticateUserUseCase authenticateUserUseCase;
     private final VerifyEmailUseCase verifyEmailUseCase;
     private final ResendEmailConfirmationUseCase resendEmailConfirmationUseCase;
+    private final GetAuthenticatedUserUseCase getAuthenticatedUserUseCase;
+    private final UpdateUserProfileUseCase updateUserProfileUseCase;
     @Value("${frontend.base-url}")
     private String frontendBaseUrl;
 
@@ -37,12 +40,16 @@ public class UserController {
             CreateUserUseCase createUserUseCase,
             AuthenticateUserUseCase authenticateUserUseCase,
             VerifyEmailUseCase verifyEmailUseCase,
-            ResendEmailConfirmationUseCase resendEmailConfirmationUseCase
+            ResendEmailConfirmationUseCase resendEmailConfirmationUseCase,
+            GetAuthenticatedUserUseCase getAuthenticatedUserUseCase,
+            UpdateUserProfileUseCase updateUserProfileUseCase
     ) {
         this.createUserUseCase = createUserUseCase;
         this.authenticateUserUseCase = authenticateUserUseCase;
         this.verifyEmailUseCase = verifyEmailUseCase;
         this.resendEmailConfirmationUseCase = resendEmailConfirmationUseCase;
+        this.getAuthenticatedUserUseCase = getAuthenticatedUserUseCase;
+        this.updateUserProfileUseCase = updateUserProfileUseCase;
     }
 
     @PostMapping("/sign-up")
@@ -87,5 +94,29 @@ public class UserController {
                     .location(URI.create(frontendBaseUrl + "/email-expired"))
                     .build();
         }
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponseDto> findUser(
+            @AuthenticationPrincipal UserPrincipal user
+    ) {
+        User userSaved = getAuthenticatedUserUseCase.getAuthenticatedUser(user.getId());
+        return ResponseEntity.ok(UserMapper.toResponse(userSaved));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<UserResponseDto> updateUser(
+            @AuthenticationPrincipal UserPrincipal user,
+            @Valid@RequestBody UserUpdateDto dto
+    ) {
+        UpdateUserCommand command = new UpdateUserCommand(
+                dto.name(),
+                dto.fantasyName(),
+                dto.email(),
+                dto.phone()
+        );
+
+        User updateUser = updateUserProfileUseCase.updateUser(user.getId(), command);
+        return ResponseEntity.ok(UserMapper.toResponse(updateUser));
     }
 }

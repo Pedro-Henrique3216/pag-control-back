@@ -270,4 +270,168 @@ class UserTest {
         }
 
     }
+
+    @Nested
+    class UpdateProfileTests {
+
+        @Test
+        void shouldUpdateProfileSuccessfully() {
+            User user = new User(
+                    "John Doe",
+                    null,
+                    "test@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PF
+            );
+
+            user.updateProfile(
+                    "Jane Doe",
+                    null,
+                    "jane@gmail.com",
+                    "11888888888"
+            );
+
+            assertEquals("Jane Doe", user.getName());
+            assertNull(user.getFantasyName());
+            assertEquals("jane@gmail.com", user.getEmail().value());
+            assertEquals("11888888888", user.getPhone().value());
+            assertNotNull(user.getUpdatedAt());
+        }
+
+        @Test
+        void shouldUpdatePjProfileSuccessfully() {
+            User user = new User(
+                    "Empresa LTDA",
+                    "Minha Empresa",
+                    "empresa@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PJ
+            );
+
+            user.updateProfile(
+                    "Nova Empresa LTDA",
+                    "Nova Fantasia",
+                    "nova@gmail.com",
+                    "11888888888"
+            );
+
+            assertEquals("Nova Empresa LTDA", user.getName());
+            assertEquals("Nova Fantasia", user.getFantasyName());
+            assertEquals("nova@gmail.com", user.getEmail().value());
+            assertEquals("11888888888", user.getPhone().value());
+            assertNotNull(user.getUpdatedAt());
+        }
+
+        @Test
+        void shouldThrowWhenUpdatingWithNullName() {
+            User user = new User(
+                    "John Doe",
+                    null,
+                    "test@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PF
+            );
+
+            assertThrows(
+                    UserDomainException.class,
+                    () -> user.updateProfile(
+                            null,
+                            null,
+                            "new@gmail.com",
+                            "11888888888"
+                    )
+            );
+        }
+
+        @Test
+        void shouldThrowWhenUpdatingWithBlankName() {
+            User user = new User(
+                    "John Doe",
+                    null,
+                    "test@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PF
+            );
+
+            assertThrows(
+                    UserDomainException.class,
+                    () -> user.updateProfile(
+                            "   ",
+                            null,
+                            "new@gmail.com",
+                            "11888888888"
+                    )
+            );
+        }
+
+        @Test
+        void shouldThrowWhenPfHasFantasyName() {
+            User user = new User(
+                    "John Doe",
+                    null,
+                    "test@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PF
+            );
+
+            assertThrows(
+                    UserDomainException.class,
+                    () -> user.updateProfile(
+                            "John Doe",
+                            "Minha Empresa",
+                            "new@gmail.com",
+                            "11888888888"
+                    )
+            );
+        }
+
+        @Test
+        void shouldThrowWhenPjHasNoFantasyName() {
+            User user = new User(
+                    "Empresa LTDA",
+                    "Minha Empresa",
+                    "empresa@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PJ
+            );
+
+            assertThrows(
+                    UserDomainException.class,
+                    () -> user.updateProfile(
+                            "Empresa LTDA",
+                            null,
+                            "new@gmail.com",
+                            "11888888888"
+                    )
+            );
+        }
+
+        @Test
+        void shouldThrowWhenPjHasBlankFantasyName() {
+            User user = new User(
+                    "Empresa LTDA",
+                    "Minha Empresa",
+                    "empresa@gmail.com",
+                    "12345678",
+                    "11999999999",
+                    PersonType.PJ
+            );
+
+            assertThrows(
+                    UserDomainException.class,
+                    () -> user.updateProfile(
+                            "Empresa LTDA",
+                            "   ",
+                            "new@gmail.com",
+                            "11888888888"
+                    )
+            );
+        }
+    }
 }
