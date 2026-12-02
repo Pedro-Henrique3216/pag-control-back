@@ -16,8 +16,10 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,10 +29,13 @@ class UserControllerTest {
 
     @LocalServerPort
     private int port;
+
     @Autowired
     private UserRepository userRepository;
+
     @Autowired
     private BCryptPasswordEncoder bCryptPasswordEncoder;
+
     @Autowired
     private TokenService tokenService;
 
@@ -127,10 +132,7 @@ class UserControllerTest {
                         .when()
                         .post("/sign-up")
                         .then()
-                        .statusCode(201)
-                        .extract()
-                        .response();
-
+                        .statusCode(201);
 
                 RestAssured.given()
                         .contentType("application/json")
@@ -138,9 +140,7 @@ class UserControllerTest {
                         .when()
                         .post("/sign-up")
                         .then()
-                        .statusCode(400)
-                        .extract()
-                        .response();
+                        .statusCode(400);
             }
         }
     }
@@ -164,7 +164,6 @@ class UserControllerTest {
                 );
 
                 user.verifyEmail();
-
                 userRepository.save(user);
 
                 LoginRequestDto login = new LoginRequestDto(
@@ -237,6 +236,7 @@ class UserControllerTest {
 
             @Test
             void shouldReturn403WhenEmailIsNotVerified() {
+
                 User user = new User(
                         "John Doe",
                         "JD Supplies",
@@ -260,7 +260,6 @@ class UserControllerTest {
                         .post("/login")
                         .then()
                         .statusCode(403);
-
             }
         }
     }
@@ -334,10 +333,8 @@ class UserControllerTest {
                         .statusCode(400);
             }
 
-
-
             @Test
-            void shouldReturn429WhenResendLimitIsExceeded(){
+            void shouldReturn429WhenResendLimitIsExceeded() {
 
                 User user = new User(
                         "Pedro",
@@ -412,7 +409,6 @@ class UserControllerTest {
             }
         }
 
-
         @Nested
         class Errors {
 
@@ -429,5 +425,170 @@ class UserControllerTest {
                         .header("Location", "http://localhost:3000/email-invalid");
             }
         }
+    }
+
+    @Nested
+    class AuthenticatedUser {
+
+        @Nested
+        class GetProfile {
+
+            @Test
+            void shouldGetAuthenticatedUserSuccessfully() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                var response = RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .when()
+                        .get("/me")
+                        .then()
+                        .statusCode(200)
+                        .extract()
+                        .response();
+
+                assertEquals(user.getId().toString(), response.path("id"));
+                assertEquals(user.getName(), response.path("name"));
+                assertEquals(user.getEmail().value(), response.path("email"));
+                assertEquals(user.getPhone().value(), response.path("phone"));
+                assertEquals("PF", response.path("person_type"));
+                assertNull(response.path("fantasy_name"));
+                assertNull(response.path("password"));
+            }
+
+            @Test
+            void shouldReturn401WhenUserIsNotAuthenticated() {
+
+                RestAssured.given()
+                        .when()
+                        .get("/me")
+                        .then()
+                        .statusCode(401);
+            }
+        }
+
+        @Nested
+        class UpdateProfile {
+
+            @Test
+            void shouldUpdateAuthenticatedUserSuccessfully() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                String updatedEmail = "updated-" + UUID.randomUUID() + "@gmail.com";
+
+                Map<String, Object> request = new HashMap<>();
+                request.put("name", "Pedro Henrique Atualizado");
+                request.put("fantasy_name", null);
+                request.put("email", updatedEmail);
+                request.put("phone", "(11)98888-7777");
+
+                var response = RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me")
+                        .then()
+                        .statusCode(200)
+                        .extract()
+                        .response();
+
+                assertEquals(user.getId().toString(), response.path("id"));
+                assertEquals("Pedro Henrique Atualizado", response.path("name"));
+                assertEquals(updatedEmail, response.path("email"));
+                assertEquals("11988887777", response.path("phone"));
+                assertEquals("PF", response.path("person_type"));
+                assertNull(response.path("fantasy_name"));
+
+                User updatedUser = userRepository.findById(user.getId())
+                        .orElseThrow();
+
+                assertEquals("Pedro Henrique Atualizado", updatedUser.getName());
+                assertEquals(updatedEmail, updatedUser.getEmail().value());
+                assertEquals("11988887777", updatedUser.getPhone().value());
+            }
+
+            @Test
+            void shouldReturn401WhenUserIsNotAuthenticated() {
+
+                Map<String, Object> request = new HashMap<>();
+                request.put("name", "Pedro Atualizado");
+                request.put("fantasy_name", null);
+                request.put("email", "updated@gmail.com");
+                request.put("phone", "1198888-7777");
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me")
+                        .then()
+                        .statusCode(401);
+            }
+
+            @Test
+            void shouldReturn400WhenRequestHasInvalidFields() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                Map<String, Object> request = new HashMap<>();
+                request.put("name", "");
+                request.put("fantasy_name", null);
+                request.put("email", "email-invalido");
+                request.put("phone", "123");
+
+                RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me")
+                        .then()
+                        .statusCode(400);
+            }
+        }
+    }
+
+    private User createVerifiedUser() {
+
+        String email = "user-" + UUID.randomUUID() + "@gmail.com";
+
+        User user = new User(
+                "Pedro Henrique",
+                null,
+                email,
+                bCryptPasswordEncoder.encode("12345678Ab@"),
+                "(11)99999-9999",
+                PersonType.PF
+        );
+
+        user.verifyEmail();
+
+        return userRepository.save(user);
+    }
+
+    private String loginAndGetToken(User user) {
+
+        LoginRequestDto login = new LoginRequestDto(
+                user.getEmail().value(),
+                "12345678Ab@"
+        );
+
+        return RestAssured.given()
+                .contentType("application/json")
+                .body(login)
+                .when()
+                .post("/login")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
     }
 }
