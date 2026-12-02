@@ -40,10 +40,6 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, name = "person_type")
     private PersonType personType;
-    @OneToMany(mappedBy = "user")
-    private Set<Category> categories =  new HashSet<>();
-    @OneToMany(mappedBy = "user")
-    private Set<Supplier> suppliers = new HashSet<>();
     @Column(nullable = false, name = "created_at")
     private LocalDateTime  createdAt;
     @Column(name = "updated_at")
@@ -135,14 +131,6 @@ public class User {
         return personType;
     }
 
-    public Set<Supplier> getSuppliers() {
-        return suppliers;
-    }
-
-    public Set<Category> getCategories() {
-        return categories;
-    }
-
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -195,6 +183,28 @@ public class User {
         }
 
         attemptsConfirmationEmailSent++;
+    }
+
+    public void updateProfile(
+            String name,
+            String fantasyName,
+            String email,
+            String phone
+    ) {
+        if (name == null || name.isBlank()) {
+            throw new UserDomainException("Name cannot be null or empty");
+        }
+
+        validatePersonType(personType, fantasyName);
+
+        this.name = name;
+        this.fantasyName = fantasyName;
+        if (this.email.value() != email){
+            this.emailVerified = false;
+        }
+        this.email = new Email(email);
+        this.phone = new Phone(phone);
+        this.updatedAt = LocalDateTime.now();
     }
 
     @Override
