@@ -154,6 +154,7 @@ public class User {
     public void setPassword(String password) {
         validatePassword(password);
         this.password = password;
+        this.updatedAt = LocalDateTime.now();
     }
 
     public void verifyEmail() {
@@ -199,7 +200,7 @@ public class User {
 
         this.name = name;
         this.fantasyName = fantasyName;
-        if (this.email.value() != email){
+        if (!this.email.value().equalsIgnoreCase(email)){
             this.emailVerified = false;
         }
         this.email = new Email(email);

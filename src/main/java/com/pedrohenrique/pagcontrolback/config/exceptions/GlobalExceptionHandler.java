@@ -72,7 +72,8 @@ public class GlobalExceptionHandler {
             RecurrenceDayException.class,
             StartDateRequiredException.class,
             IllegalArgumentException.class,
-            UpdateInstallmentException.class
+            UpdateInstallmentException.class,
+            InvalidPasswordException.class,
     })
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<HandleExceptionInternalDto> handleException(RuntimeException ex){

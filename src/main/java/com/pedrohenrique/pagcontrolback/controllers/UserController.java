@@ -3,10 +3,7 @@ package com.pedrohenrique.pagcontrolback.controllers;
 import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.dtos.command.CreateUserCommand;
     import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
-import com.pedrohenrique.pagcontrolback.dtos.request.LoginRequestDto;
-import com.pedrohenrique.pagcontrolback.dtos.request.ResendConfirmationEmailRequest;
-import com.pedrohenrique.pagcontrolback.dtos.request.UserRequestDto;
-import com.pedrohenrique.pagcontrolback.dtos.request.UserUpdateDto;
+import com.pedrohenrique.pagcontrolback.dtos.request.*;
 import com.pedrohenrique.pagcontrolback.dtos.response.LoginResponseDto;
 import com.pedrohenrique.pagcontrolback.dtos.response.UserResponseDto;
 import com.pedrohenrique.pagcontrolback.exceptions.ExpiredTokenException;
@@ -33,6 +30,7 @@ public class UserController {
     private final ResendEmailConfirmationUseCase resendEmailConfirmationUseCase;
     private final GetAuthenticatedUserUseCase getAuthenticatedUserUseCase;
     private final UpdateUserProfileUseCase updateUserProfileUseCase;
+    private final ChangeUserPasswordUseCase changeUserPasswordUseCase;
     @Value("${frontend.base-url}")
     private String frontendBaseUrl;
 
@@ -42,7 +40,8 @@ public class UserController {
             VerifyEmailUseCase verifyEmailUseCase,
             ResendEmailConfirmationUseCase resendEmailConfirmationUseCase,
             GetAuthenticatedUserUseCase getAuthenticatedUserUseCase,
-            UpdateUserProfileUseCase updateUserProfileUseCase
+            UpdateUserProfileUseCase updateUserProfileUseCase,
+            ChangeUserPasswordUseCase changeUserPasswordUseCase
     ) {
         this.createUserUseCase = createUserUseCase;
         this.authenticateUserUseCase = authenticateUserUseCase;
@@ -50,6 +49,7 @@ public class UserController {
         this.resendEmailConfirmationUseCase = resendEmailConfirmationUseCase;
         this.getAuthenticatedUserUseCase = getAuthenticatedUserUseCase;
         this.updateUserProfileUseCase = updateUserProfileUseCase;
+        this.changeUserPasswordUseCase = changeUserPasswordUseCase;
     }
 
     @PostMapping("/sign-up")
@@ -118,5 +118,14 @@ public class UserController {
 
         User updateUser = updateUserProfileUseCase.updateUser(user.getId(), command);
         return ResponseEntity.ok(UserMapper.toResponse(updateUser));
+    }
+
+    @PatchMapping("me/password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal UserPrincipal user,
+            @Valid @RequestBody UserChangePasswordDto dto
+    ) {
+        changeUserPasswordUseCase.changeUserPassword(user.getId(), dto.newPassword(), dto.oldPassword());
+        return ResponseEntity.noContent().build();
     }
 }
