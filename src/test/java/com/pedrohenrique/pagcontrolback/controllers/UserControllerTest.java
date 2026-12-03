@@ -554,6 +554,103 @@ class UserControllerTest {
                         .statusCode(400);
             }
         }
+
+        @Nested
+        class ChangePassword {
+
+            @Test
+            void shouldChangePasswordSuccessfully() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                Map<String, String> request = Map.of(
+                        "old_password", "12345678Ab@",
+                        "new_password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me/password")
+                        .then()
+                        .statusCode(204);
+
+                User updatedUser = userRepository.findById(user.getId())
+                        .orElseThrow();
+
+                assertTrue(
+                        bCryptPasswordEncoder.matches(
+                                "NewPassword123@",
+                                updatedUser.getPassword()
+                        )
+                );
+            }
+
+            @Test
+            void shouldReturn401WhenUserIsNotAuthenticated() {
+
+                Map<String, String> request = Map.of(
+                        "old_password", "12345678Ab@",
+                        "new_password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me/password")
+                        .then()
+                        .statusCode(401);
+            }
+
+            @Test
+            void shouldReturn400WhenOldPasswordIsInvalid() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                Map<String, String> request = Map.of(
+                        "old_password", "WrongPassword123@",
+                        "new_password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me/password")
+                        .then()
+                        .statusCode(400);
+            }
+
+            @Test
+            void shouldReturn400WhenRequestHasInvalidFields() {
+
+                User user = createVerifiedUser();
+                String token = loginAndGetToken(user);
+
+                Map<String, String> request = Map.of(
+                        "old_password", " ",
+                        "new_password", "123"
+                );
+
+                RestAssured.given()
+                        .auth()
+                        .oauth2(token)
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .patch("/me/password")
+                        .then()
+                        .statusCode(400);
+            }
+        }
     }
 
     private User createVerifiedUser() {
