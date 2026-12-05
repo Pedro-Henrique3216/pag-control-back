@@ -5,6 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTCreationException;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.pedrohenrique.pagcontrolback.exceptions.ExpiredTokenException;
 import com.pedrohenrique.pagcontrolback.exceptions.InvalidTokenException;
 import com.pedrohenrique.pagcontrolback.exceptions.TokenGenerationException;
@@ -22,6 +23,7 @@ public class TokenService {
 
     @Value("${api.security.token.secret}")
     private String secret;
+    private static final String ISSUER = "pagcontrol";
 
     public String generateToken(String email, UUID userId) {
         try {
@@ -48,6 +50,18 @@ public class TokenService {
         }
     }
 
+    public String generateTokenToForgotPassword(String email) {
+        try {
+            return JWT.create()
+                    .withSubject(email)
+                    .withClaim("type", "FORGOT_PASSWORD")
+                    .withIssuer(ISSUER)
+                    .withExpiresAt(generateExpirationDate(3, ChronoUnit.HOURS))
+                    .sign(Algorithm.HMAC256(secret));
+        } catch (JWTCreationException exception) {
+            throw new TokenGenerationException("Error generating token", exception);
+        }
+    }
 
     public UUID getUserId(String token) {
         try {
@@ -66,7 +80,30 @@ public class TokenService {
         }
     }
 
+    public void validateTokenToForgotPassword(String token) {
+        verifyToken(token, "FORGOT_PASSWORD");
+    }
+
+    private DecodedJWT verifyToken(String token, String type) {
+        try {
+            return JWT.require(Algorithm.HMAC256(secret))
+                    .withIssuer(ISSUER)
+                    .withClaim("type", type)
+                    .build()
+                    .verify(token);
+
+        } catch (TokenExpiredException e) {
+            throw new ExpiredTokenException(e.getMessage());
+        } catch (JWTVerificationException e) {
+            throw new InvalidTokenException("Invalid token");
+        }
+    }
+
     private Instant generateExpirationDate(){
         return LocalDateTime.now().plusDays(5).toInstant(ZoneOffset.of("-03:00"));
+    }
+
+    private Instant generateExpirationDate(int quantityPlus, ChronoUnit chronoUnit){
+        return Instant.now().plus(quantityPlus, chronoUnit);
     }
 }
