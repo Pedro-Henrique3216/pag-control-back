@@ -1,3 +1,4 @@
+
 package com.pedrohenrique.pagcontrolback.services;
 
 import com.pedrohenrique.pagcontrolback.dtos.response.InstallmentReminderData;
@@ -13,16 +14,22 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
-
+import java.util.Locale;
 
 @Service
 public class EmailService {
 
     private final JavaMailSender mailSender;
     private final SpringTemplateEngine templateEngine;
+
     @Value("${email.confirmation-url}")
     private String confirmationUrl;
+
+    @Value("${email.reset-passwor-url}")
+    private String resetPasswordUrl;
 
     public EmailService(
             JavaMailSender mailSender,
@@ -46,7 +53,7 @@ public class EmailService {
             String token
     ) throws MessagingException {
 
-        Context context = new Context();
+        Context context = new Context(new Locale("pt", "BR"));
 
         context.setVariable("name", name);
 
@@ -55,15 +62,14 @@ public class EmailService {
                 confirmationUrl + token
         );
 
-        String html =
-                templateEngine.process(
-                        "emails/confirmation-email",
-                        context
-                );
+        String html = templateEngine.process(
+                "emails/confirmation-email",
+                context
+        );
 
         sendHtmlEmail(
                 email,
-                "Confirme seu email",
+                "Confirme seu e-mail",
                 html
         );
     }
@@ -83,7 +89,7 @@ public class EmailService {
             List<InstallmentReminderData> upcoming
     ) throws MessagingException {
 
-        Context context = new Context();
+        Context context = new Context(new Locale("pt", "BR"));
 
         context.setVariable("name", name);
         context.setVariable("overdue", overdue);
@@ -101,21 +107,49 @@ public class EmailService {
         );
     }
 
+    @Retryable(
+            retryFor = MailException.class,
+            maxAttemptsExpression = "${email.retry.max-attempts}",
+            backoff = @Backoff(
+                    delayExpression = "${email.retry.delay}",
+                    multiplier = 2
+            )
+    )
+    public void sendForgotPasswordEmail(
+            String email,
+            String token
+    ) throws MessagingException {
+
+        Context context = new Context(new Locale("pt", "BR"));
+
+        context.setVariable("name", email);
+        context.setVariable("resetPasswordUrl", resetPasswordUrl + URLEncoder.encode(token, StandardCharsets.UTF_8));
+
+        String html = templateEngine.process(
+                "emails/forgot-password",
+                context
+        );
+
+        sendHtmlEmail(
+                email,
+                "Redefinição de senha - PagControl",
+                html
+        );
+    }
+
     private void sendHtmlEmail(
             String email,
             String subject,
             String html
     ) throws MessagingException {
 
-        MimeMessage message =
-                mailSender.createMimeMessage();
+        MimeMessage message = mailSender.createMimeMessage();
 
-        MimeMessageHelper helper =
-                new MimeMessageHelper(
-                        message,
-                        true,
-                        "UTF-8"
-                );
+        MimeMessageHelper helper = new MimeMessageHelper(
+                message,
+                true,
+                StandardCharsets.UTF_8.name()
+        );
 
         helper.setTo(email);
         helper.setSubject(subject);

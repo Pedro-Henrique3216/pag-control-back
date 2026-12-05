@@ -31,3 +31,4 @@ api:
 
 email:
   confirmation-url: "http://localhost:8080/api/users/confirm?token="
+  reset-passwor-url: "http://localhost:8080/teste/reset-password?token="
