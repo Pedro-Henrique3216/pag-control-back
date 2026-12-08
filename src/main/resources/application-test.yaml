@@ -33,3 +33,4 @@ email:
     max-attempts: 3
     delay: 0
   confirmation-url: "http://localhost:8080/api/users/confirm?token="
+  reset-passwor-url: "http://localhost:8080/teste/reset-password?token="
