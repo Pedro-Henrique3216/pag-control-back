@@ -5,6 +5,7 @@ import com.pedrohenrique.pagcontrolback.model.TokenType;
 import com.pedrohenrique.pagcontrolback.services.EmailService;
 import com.pedrohenrique.pagcontrolback.services.OneTimeTokenService;
 import jakarta.mail.MessagingException;
+import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,6 +25,7 @@ public class ForgotPasswordUseCase {
         this.emailService = emailService;
     }
 
+    @Transactional(rollbackOn = MessagingException.class)
     public void forgotPassword(String email) throws MessagingException {
 
         if (email == null || email.isBlank()) {
