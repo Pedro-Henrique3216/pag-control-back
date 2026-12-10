@@ -80,8 +80,8 @@ public class TokenService {
         }
     }
 
-    public void validateTokenToForgotPassword(String token) {
-        verifyToken(token, "FORGOT_PASSWORD");
+    public String validateTokenToForgotPassword(String token) {
+        return verifyToken(token, "FORGOT_PASSWORD").getSubject();
     }
 
     private DecodedJWT verifyToken(String token, String type) {
