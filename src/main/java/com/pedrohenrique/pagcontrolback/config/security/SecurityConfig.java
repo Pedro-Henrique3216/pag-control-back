@@ -34,6 +34,8 @@ public class SecurityConfig  {
                         .requestMatchers("/users/login").permitAll()
                         .requestMatchers("/users/confirm").permitAll()
                         .requestMatchers("/users/resend-confirmation").permitAll()
+                        .requestMatchers("/users/forgot-password").permitAll()
+                        .requestMatchers("/users/reset-password").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) ->
