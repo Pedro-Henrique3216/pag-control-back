@@ -2,7 +2,7 @@ package com.pedrohenrique.pagcontrolback.controllers;
 
 import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.dtos.command.CreateUserCommand;
-    import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
+import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
 import com.pedrohenrique.pagcontrolback.dtos.request.*;
 import com.pedrohenrique.pagcontrolback.dtos.response.LoginResponseDto;
 import com.pedrohenrique.pagcontrolback.dtos.response.UserResponseDto;
@@ -33,6 +33,7 @@ public class UserController {
     private final UpdateUserProfileUseCase updateUserProfileUseCase;
     private final ChangeUserPasswordUseCase changeUserPasswordUseCase;
     private final ForgotPasswordUseCase forgotPasswordUseCase;
+    private final ResetPasswordUseCase resetPasswordUseCase;
     @Value("${frontend.base-url}")
     private String frontendBaseUrl;
 
@@ -44,7 +45,8 @@ public class UserController {
             GetAuthenticatedUserUseCase getAuthenticatedUserUseCase,
             UpdateUserProfileUseCase updateUserProfileUseCase,
             ChangeUserPasswordUseCase changeUserPasswordUseCase,
-            ForgotPasswordUseCase forgotPasswordUseCase
+            ForgotPasswordUseCase forgotPasswordUseCase,
+            ResetPasswordUseCase resetPasswordUseCase
     ) {
         this.createUserUseCase = createUserUseCase;
         this.authenticateUserUseCase = authenticateUserUseCase;
@@ -54,6 +56,7 @@ public class UserController {
         this.updateUserProfileUseCase = updateUserProfileUseCase;
         this.changeUserPasswordUseCase = changeUserPasswordUseCase;
         this.forgotPasswordUseCase = forgotPasswordUseCase;
+        this.resetPasswordUseCase = resetPasswordUseCase;
     }
 
     @PostMapping("/sign-up")
@@ -138,6 +141,14 @@ public class UserController {
             @Valid @RequestBody ForgotPasswordRequestDto dto
     ) throws MessagingException {
         forgotPasswordUseCase.forgotPassword(dto.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+        @Valid @RequestBody ResetPasswordRequestDto dto
+    ) {
+        resetPasswordUseCase.resetPassword(dto.token(), dto.password());
         return ResponseEntity.noContent().build();
     }
 }
