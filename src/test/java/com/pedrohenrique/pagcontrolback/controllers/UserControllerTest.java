@@ -4,9 +4,13 @@ import com.pedrohenrique.pagcontrolback.config.security.TokenService;
 import com.pedrohenrique.pagcontrolback.dtos.request.LoginRequestDto;
 import com.pedrohenrique.pagcontrolback.dtos.request.UserRequestDto;
 import com.pedrohenrique.pagcontrolback.model.PersonType;
+import com.pedrohenrique.pagcontrolback.model.TokenType;
 import com.pedrohenrique.pagcontrolback.model.User;
 import com.pedrohenrique.pagcontrolback.repositories.UserRepository;
+import com.pedrohenrique.pagcontrolback.services.EmailService;
+import com.pedrohenrique.pagcontrolback.services.OneTimeTokenService;
 import io.restassured.RestAssured;
+import jakarta.mail.MessagingException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -15,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -38,6 +44,12 @@ class UserControllerTest {
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private OneTimeTokenService oneTimeTokenService;
+
+    @MockitoBean
+    private EmailService emailService;
 
     @BeforeEach
     void setUp() {
@@ -647,6 +659,252 @@ class UserControllerTest {
                         .body(request)
                         .when()
                         .patch("/me/password")
+                        .then()
+                        .statusCode(400);
+            }
+        }
+    }
+
+    @Nested
+    class ForgotPassword {
+
+        @Nested
+        class Success {
+
+            @Test
+            void shouldReturn204WhenEmailExists() throws MessagingException {
+
+                User user = createVerifiedUser();
+
+                Map<String, String> request = Map.of(
+                        "email", user.getEmail().value()
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/forgot-password")
+                        .then()
+                        .statusCode(204);
+
+                verify(emailService)
+                        .sendForgotPasswordEmail(
+                                eq(user.getEmail().value()),
+                                anyString()
+                        );
+            }
+
+            @Test
+            void shouldReturn204WhenEmailDoesNotExist() {
+
+                Map<String, String> request = Map.of(
+                        "email", "nonexistent-" + UUID.randomUUID() + "@gmail.com"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/forgot-password")
+                        .then()
+                        .statusCode(204);
+            }
+        }
+
+        @Nested
+        class Errors {
+
+            @Test
+            void shouldReturn400WhenEmailIsInvalid() {
+
+                Map<String, String> request = Map.of(
+                        "email", "invalid-email"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/forgot-password")
+                        .then()
+                        .statusCode(400);
+
+                verifyNoInteractions(emailService);
+            }
+
+            @Test
+            void shouldReturn400WhenEmailIsBlank() {
+
+                Map<String, String> request = Map.of(
+                        "email", " "
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/forgot-password")
+                        .then()
+                        .statusCode(400);
+
+                verifyNoInteractions(emailService);
+            }
+        }
+    }
+
+    @Nested
+    class ResetPassword {
+
+        @Nested
+        class Success {
+
+            @Test
+            void shouldResetPasswordSuccessfully() {
+
+                User user = createVerifiedUser();
+
+                String token = tokenService.generateTokenToForgotPassword(
+                        user.getEmail().value()
+                );
+
+                oneTimeTokenService.register(
+                        token,
+                        TokenType.FORGOT_PASSWORD
+                );
+
+                Map<String, String> request = Map.of(
+                        "token", token,
+                        "password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
+                        .then()
+                        .statusCode(204);
+
+                User updatedUser = userRepository.findById(user.getId())
+                        .orElseThrow();
+
+                assertTrue(
+                        bCryptPasswordEncoder.matches(
+                                "NewPassword123@",
+                                updatedUser.getPassword()
+                        )
+                );
+            }
+
+            @Test
+            void shouldNotAllowTokenToBeUsedMoreThanOnce() {
+
+                User user = createVerifiedUser();
+
+                String token = tokenService.generateTokenToForgotPassword(
+                        user.getEmail().value()
+                );
+
+                oneTimeTokenService.register(
+                        token,
+                        TokenType.FORGOT_PASSWORD
+                );
+
+                Map<String, String> request = Map.of(
+                        "token", token,
+                        "password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
+                        .then()
+                        .statusCode(204);
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
+                        .then()
+                        .statusCode(401);
+
+                User updatedUser = userRepository.findById(user.getId())
+                        .orElseThrow();
+
+                assertTrue(
+                        bCryptPasswordEncoder.matches(
+                                "NewPassword123@",
+                                updatedUser.getPassword()
+                        )
+                );
+            }
+        }
+
+        @Nested
+        class Errors {
+
+            @Test
+            void shouldReturn401WhenTokenIsInvalid() {
+
+                Map<String, String> request = Map.of(
+                        "token", "invalid-token",
+                        "password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
+                        .then()
+                        .statusCode(401);
+            }
+
+            @Test
+            void shouldReturn400WhenTokenIsBlank() {
+
+                Map<String, String> request = Map.of(
+                        "token", " ",
+                        "password", "NewPassword123@"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
+                        .then()
+                        .statusCode(400);
+            }
+
+            @Test
+            void shouldReturn400WhenPasswordIsInvalid() {
+
+                User user = createVerifiedUser();
+
+                String token = tokenService.generateTokenToForgotPassword(
+                        user.getEmail().value()
+                );
+
+                oneTimeTokenService.register(
+                        token,
+                        TokenType.FORGOT_PASSWORD
+                );
+
+                Map<String, String> request = Map.of(
+                        "token", token,
+                        "password", "123"
+                );
+
+                RestAssured.given()
+                        .contentType("application/json")
+                        .body(request)
+                        .when()
+                        .post("/reset-password")
                         .then()
                         .statusCode(400);
             }
