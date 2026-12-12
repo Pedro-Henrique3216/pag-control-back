@@ -2,17 +2,15 @@ package com.pedrohenrique.pagcontrolback.controllers;
 
 import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.dtos.command.CreateUserCommand;
-    import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
-import com.pedrohenrique.pagcontrolback.dtos.request.LoginRequestDto;
-import com.pedrohenrique.pagcontrolback.dtos.request.ResendConfirmationEmailRequest;
-import com.pedrohenrique.pagcontrolback.dtos.request.UserRequestDto;
-import com.pedrohenrique.pagcontrolback.dtos.request.UserUpdateDto;
+import com.pedrohenrique.pagcontrolback.dtos.command.UpdateUserCommand;
+import com.pedrohenrique.pagcontrolback.dtos.request.*;
 import com.pedrohenrique.pagcontrolback.dtos.response.LoginResponseDto;
 import com.pedrohenrique.pagcontrolback.dtos.response.UserResponseDto;
 import com.pedrohenrique.pagcontrolback.exceptions.ExpiredTokenException;
 import com.pedrohenrique.pagcontrolback.mappers.UserMapper;
 import com.pedrohenrique.pagcontrolback.model.User;
 import com.pedrohenrique.pagcontrolback.usecases.*;
+import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -33,6 +31,9 @@ public class UserController {
     private final ResendEmailConfirmationUseCase resendEmailConfirmationUseCase;
     private final GetAuthenticatedUserUseCase getAuthenticatedUserUseCase;
     private final UpdateUserProfileUseCase updateUserProfileUseCase;
+    private final ChangeUserPasswordUseCase changeUserPasswordUseCase;
+    private final ForgotPasswordUseCase forgotPasswordUseCase;
+    private final ResetPasswordUseCase resetPasswordUseCase;
     @Value("${frontend.base-url}")
     private String frontendBaseUrl;
 
@@ -42,7 +43,10 @@ public class UserController {
             VerifyEmailUseCase verifyEmailUseCase,
             ResendEmailConfirmationUseCase resendEmailConfirmationUseCase,
             GetAuthenticatedUserUseCase getAuthenticatedUserUseCase,
-            UpdateUserProfileUseCase updateUserProfileUseCase
+            UpdateUserProfileUseCase updateUserProfileUseCase,
+            ChangeUserPasswordUseCase changeUserPasswordUseCase,
+            ForgotPasswordUseCase forgotPasswordUseCase,
+            ResetPasswordUseCase resetPasswordUseCase
     ) {
         this.createUserUseCase = createUserUseCase;
         this.authenticateUserUseCase = authenticateUserUseCase;
@@ -50,6 +54,9 @@ public class UserController {
         this.resendEmailConfirmationUseCase = resendEmailConfirmationUseCase;
         this.getAuthenticatedUserUseCase = getAuthenticatedUserUseCase;
         this.updateUserProfileUseCase = updateUserProfileUseCase;
+        this.changeUserPasswordUseCase = changeUserPasswordUseCase;
+        this.forgotPasswordUseCase = forgotPasswordUseCase;
+        this.resetPasswordUseCase = resetPasswordUseCase;
     }
 
     @PostMapping("/sign-up")
@@ -107,7 +114,7 @@ public class UserController {
     @PatchMapping("/me")
     public ResponseEntity<UserResponseDto> updateUser(
             @AuthenticationPrincipal UserPrincipal user,
-            @Valid@RequestBody UserUpdateDto dto
+            @Valid @RequestBody UserUpdateDto dto
     ) {
         UpdateUserCommand command = new UpdateUserCommand(
                 dto.name(),
@@ -118,5 +125,30 @@ public class UserController {
 
         User updateUser = updateUserProfileUseCase.updateUser(user.getId(), command);
         return ResponseEntity.ok(UserMapper.toResponse(updateUser));
+    }
+
+    @PatchMapping("me/password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal UserPrincipal user,
+            @Valid @RequestBody UserChangePasswordDto dto
+    ) {
+        changeUserPasswordUseCase.changeUserPassword(user.getId(), dto.newPassword(), dto.oldPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequestDto dto
+    ) throws MessagingException {
+        forgotPasswordUseCase.forgotPassword(dto.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+        @Valid @RequestBody ResetPasswordRequestDto dto
+    ) {
+        resetPasswordUseCase.resetPassword(dto.token(), dto.password());
+        return ResponseEntity.noContent().build();
     }
 }
