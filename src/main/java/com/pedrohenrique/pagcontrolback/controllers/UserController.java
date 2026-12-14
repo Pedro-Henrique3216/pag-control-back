@@ -77,8 +77,8 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto loginRequestDto) {
-        String token = authenticateUserUseCase.execute(loginRequestDto.email(), loginRequestDto.password());
-        return ResponseEntity.ok(new LoginResponseDto(token));
+        LoginResponseDto response = authenticateUserUseCase.execute(loginRequestDto.email(), loginRequestDto.password());
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/resend-confirmation")

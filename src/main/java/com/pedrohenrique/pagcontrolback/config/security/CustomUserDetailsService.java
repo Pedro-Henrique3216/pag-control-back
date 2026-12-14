@@ -25,6 +25,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 user.getId(),
                 user.getEmail().value(),
                 user.getPassword(),
+                user.getName(),
                 user.isEmailVerified()
         );
     }
