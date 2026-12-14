@@ -27,7 +27,7 @@ public class VerifyEmailUseCase {
         UUID userId;
 
         try {
-            userId = tokenService.getUserId(token);
+            userId = UUID.fromString(tokenService.validateEmailConfirmationToken(token));
         } catch (InvalidTokenException e){
             throw new InvalidConfirmationTokenException("Invalid confirmation token");
         }

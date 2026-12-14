@@ -3,6 +3,7 @@ package com.pedrohenrique.pagcontrolback.usecases;
 import com.pedrohenrique.pagcontrolback.config.security.TokenService;
 import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.exceptions.EmailNotVerifiedException;
+import com.pedrohenrique.pagcontrolback.exceptions.UserNotFoundException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -26,10 +27,13 @@ public class AuthenticateUserUseCase {
         UsernamePasswordAuthenticationToken usernamePassword  = new UsernamePasswordAuthenticationToken(email, password);
         Authentication authentication = authenticationManager.authenticate(usernamePassword);
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        if (userPrincipal == null){
+            throw new UserNotFoundException("email or password invalid");
+        }
         boolean emailIsVerified = userPrincipal.getEmailVerified();
         if (!emailIsVerified) {
             throw new EmailNotVerifiedException("Invalid email verification code.");
         }
-        return tokenService.generateToken(userPrincipal.getUsername(), userPrincipal.getId());
+        return tokenService.generateToken(userPrincipal.getId());
     }
 }

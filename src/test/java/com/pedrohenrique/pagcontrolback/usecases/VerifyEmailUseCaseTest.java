@@ -44,8 +44,8 @@ class VerifyEmailUseCaseTest {
                 PersonType.PF
         );
 
-        when(tokenService.getUserId("token123"))
-                .thenReturn(userId);
+        when(tokenService.validateEmailConfirmationToken("token123"))
+                .thenReturn(userId.toString());
 
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
@@ -74,8 +74,8 @@ class VerifyEmailUseCaseTest {
 
         user.verifyEmail();
 
-        when(tokenService.getUserId("token123"))
-                .thenReturn(userId);
+        when(tokenService.validateEmailConfirmationToken("token123"))
+                .thenReturn(userId.toString());
 
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
@@ -96,8 +96,8 @@ class VerifyEmailUseCaseTest {
 
         UUID userId = UUID.randomUUID();
 
-        when(tokenService.getUserId("invalid-token"))
-                .thenReturn(userId);
+        when(tokenService.validateEmailConfirmationToken("invalid-token"))
+                .thenReturn(userId.toString());
 
         when(userRepository.findById(userId))
                 .thenReturn(Optional.empty());
