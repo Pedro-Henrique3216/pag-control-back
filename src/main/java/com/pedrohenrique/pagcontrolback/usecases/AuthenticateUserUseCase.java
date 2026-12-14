@@ -3,7 +3,6 @@ package com.pedrohenrique.pagcontrolback.usecases;
 import com.pedrohenrique.pagcontrolback.config.security.TokenService;
 import com.pedrohenrique.pagcontrolback.config.security.UserPrincipal;
 import com.pedrohenrique.pagcontrolback.exceptions.EmailNotVerifiedException;
-import com.pedrohenrique.pagcontrolback.exceptions.InvalidTokenException;
 import com.pedrohenrique.pagcontrolback.exceptions.UserNotFoundException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
