@@ -38,7 +38,7 @@ public class SecurityFilter extends OncePerRequestFilter {
         try {
             if (token != null) {
 
-                UUID userId = tokenService.getUserId(token);
+                UUID userId = UUID.fromString(tokenService.validateAccessToken(token));
 
                 userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException("User not found"));
 
