@@ -12,16 +12,18 @@ public class UserPrincipal implements UserDetails {
     private final UUID id;
     private String username;
     private String password;
+    private String name;
     private boolean isEmailVerified;
 
     public UserPrincipal(UUID id) {
         this.id = id;
     }
 
-    public UserPrincipal(UUID id, String username, String password, boolean isEmailVerified) {
+    public UserPrincipal(UUID id, String username, String password, String name, boolean isEmailVerified) {
         this.id = id;
         this.username = username;
         this.password = password;
+        this.name = name;
         this.isEmailVerified = isEmailVerified;
     }
 
@@ -31,6 +33,10 @@ public class UserPrincipal implements UserDetails {
 
     public boolean getEmailVerified() {
         return isEmailVerified;
+    }
+
+    public String getName() {
+        return name;
     }
 
     @Override
